@@ -10,6 +10,7 @@ const fs = require('fs');
 const Bill = require('./models/bill');
 const SalesOrder = require('./models/SalesOrder');
 const Customer = require ('./models/Customer');
+const bcrypt = require('bcryptjs'); // or 'bcrypt'
 require("dotenv").config();
 
 Customer.hasMany(SalesOrder, {
@@ -165,19 +166,22 @@ app.post('/signup', async (req, res) => {
         error: 'Email or phone number already exists' 
       });
     }
+    
 
     const user_id = await generateUserId();
 
-    let userData = {
-      fullname,
-      email,
-      password,
-      phone,
-      type,
-      user_id,
-      department: department || null,
-      employeeId: employeeId || null
-    };
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+let userData = {
+  fullname,
+  email,
+  password: hashedPassword, // Store hashed password
+  phone,
+  type,
+  user_id,
+  department: department || null,
+  employeeId: employeeId || null
+};
 
     // Define employee types that need approval
     const employeeTypesNeedingApproval = [
@@ -260,18 +264,24 @@ app.post('/login', async (req, res) => {
     }
 
     const user = await SignUp.findOne({ 
-      where: { 
-        phone: phone.replace(/\D/g, ''), 
-        password 
-      } 
-    });
+  where: { phone: phone.replace(/\D/g, '') }
+});
 
-    if (!user) {
-      return res.status(401).json({ 
-        success: false,
-        error: 'Invalid phone number or password' 
-      });
-    }
+if (!user) {
+  return res.status(401).json({ 
+    success: false,
+    error: 'Invalid phone number or password' 
+  });
+}
+
+const isPasswordValid = await bcrypt.compare(password, user.password);
+if (!isPasswordValid) {
+  return res.status(401).json({ 
+    success: false,
+    error: 'Invalid phone number or password' 
+  });
+}
+
 
     // Check approval status for employee types
     const employeeTypesNeedingApproval = [
